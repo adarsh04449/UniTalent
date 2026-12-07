@@ -164,10 +164,6 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
             Find the talent already on campus.
           </h1>
         </div>
-        <p className="max-w-xl text-sm leading-7 text-muted-foreground lg:pb-1">
-          Search published services, compare prices, and discover students with
-          the exact skills you need.
-        </p>
       </section>
 
       <form className="mt-10 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
