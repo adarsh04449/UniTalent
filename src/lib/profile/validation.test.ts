@@ -49,4 +49,41 @@ describe("contact validation", () => {
       /linkedin profile/i,
     );
   });
+  it("rejects empty contact values", () => {
+    expect(validateContact("email", "   ").error).toMatch(
+      /contact value before saving/i,
+    );
+  });
+
+  it("rejects malformed email addresses", () => {
+    expect(validateContact("email", "student@").error).toMatch(
+      /valid email address/i,
+    );
+
+    expect(validateContact("email", "student example.com").error).toMatch(
+      /valid email address/i,
+    );
+  });
+
+  it("rejects invalid Instagram handles", () => {
+    expect(validateContact("instagram", "invalid handle!").error).toMatch(
+      /valid Instagram handle/i,
+    );
+
+    expect(validateContact("instagram", "a".repeat(31)).error).toMatch(
+      /valid Instagram handle/i,
+    );
+  });
+
+  it("rejects LinkedIn URLs that are not profile pages", () => {
+    expect(
+      validateContact("linkedin", "linkedin.com/company/example").error,
+    ).toMatch(/LinkedIn profile/i);
+  });
+
+  it("rejects excessively long contact details", () => {
+    expect(validateContact("email", "a".repeat(321)).error).toMatch(
+      /too long/i,
+    );
+  });
 });
