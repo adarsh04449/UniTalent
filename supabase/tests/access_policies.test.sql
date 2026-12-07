@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(71);
+select plan(73);
 
 -- Keep assertions deterministic when the local development seed is enabled.
 -- The surrounding transaction rolls this cleanup back after the suite.
@@ -660,6 +660,34 @@ select throws_ok(
   'a student cannot add portfolio metadata to another service'
 );
 
+select lives_ok(
+  $$
+    insert into public.service_availability (
+      service_id,
+      day_of_week,
+      start_time,
+      end_time
+    )
+    values ('20000000-0000-0000-0000-000000000004', 1, '10:00', '15:00')
+  $$,
+  'an owner can add availability to their service'
+);
+
+select throws_ok(
+  $$
+    insert into public.service_availability (
+      service_id,
+      day_of_week,
+      start_time,
+      end_time
+    )
+    values ('20000000-0000-0000-0000-000000000002', 1, '10:00', '15:00')
+  $$,
+  '42501',
+  null,
+  'a student cannot add availability to another service'
+);
+
 select results_eq(
   $$
     with changed as (
@@ -766,7 +794,8 @@ select lives_ok(
       'A complete description for another owner draft.',
       3000,
       'hour',
-      array['Photography', 'Web Design']
+      array['Photography', 'Web Design'],
+      '[{"day":1,"startTime":"10:00","endTime":"15:00"}]'::jsonb
     )
   $$,
   'saving a service atomically attaches ordered skills'
@@ -796,7 +825,8 @@ select throws_ok(
       'A complete description for another owner draft.',
       3000,
       'hour',
-      array['Design', ' design ']
+      array['Design', ' design '],
+      '[{"day":1,"startTime":"10:00","endTime":"15:00"}]'::jsonb
     )
   $$,
   '23505',
@@ -812,7 +842,8 @@ select throws_ok(
       'A complete description for another owner draft.',
       3000,
       'hour',
-      array['One', 'Two', 'Three', 'Four', 'Five', 'Six']
+      array['One', 'Two', 'Three', 'Four', 'Five', 'Six'],
+      '[{"day":1,"startTime":"10:00","endTime":"15:00"}]'::jsonb
     )
   $$,
   '23514',

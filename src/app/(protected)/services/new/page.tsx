@@ -35,6 +35,7 @@ export default async function NewServicePage() {
           description: "",
           price: "",
           priceUnit: "hour",
+          availability: [],
         }}
         mode="create"
       />

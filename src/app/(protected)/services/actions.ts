@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 
 import { isSdsuEmail } from "@/lib/auth/validation";
 import {
+  type AvailabilitySlot,
   type ServiceFormFields,
+  validateAvailability,
   validateSkillNames,
   validateService,
 } from "@/lib/services/validation";
@@ -37,12 +39,20 @@ function dashboardRedirect(kind: "error" | "message", message: string): never {
 
 function submittedFields(formData: FormData): ServiceFormFields {
   const priceUnit = field(formData, "priceUnit");
+  let availability: AvailabilitySlot[] = [];
+
+  try {
+    availability = JSON.parse(field(formData, "availability"));
+  } catch {
+    // Validation below returns a safe message for malformed form input.
+  }
 
   return {
     title: field(formData, "title"),
     description: field(formData, "description"),
     price: field(formData, "price"),
     priceUnit: priceUnit === "project" ? "project" : "hour",
+    availability,
   };
 }
 
@@ -98,6 +108,11 @@ export async function createService(
     return { fields, error: skillResult.error };
   }
 
+  const availabilityResult = validateAvailability(fields.availability);
+  if (availabilityResult.error || !availabilityResult.slots) {
+    return { fields, error: availabilityResult.error };
+  }
+
   const { supabase } = await authenticatedStudent("/services/new");
   const { data, error } = await supabase.rpc("save_service", {
     target_service_id: null,
@@ -106,6 +121,7 @@ export async function createService(
     service_price_cents: result.data.priceCents,
     service_price_unit: result.data.priceUnit,
     skill_names: skillResult.names,
+    service_availability: availabilityResult.slots,
   });
 
   if (error || !data) {
@@ -143,6 +159,11 @@ export async function updateService(
     return { fields, error: skillResult.error };
   }
 
+  const availabilityResult = validateAvailability(fields.availability);
+  if (availabilityResult.error || !availabilityResult.slots) {
+    return { fields, error: availabilityResult.error };
+  }
+
   const editPath = `/services/${serviceId}/edit`;
   const { supabase } = await authenticatedStudent(editPath);
   const { data, error } = await supabase.rpc("save_service", {
@@ -152,6 +173,7 @@ export async function updateService(
     service_price_cents: result.data.priceCents,
     service_price_unit: result.data.priceUnit,
     skill_names: skillResult.names,
+    service_availability: availabilityResult.slots,
   });
 
   if (error) {

@@ -12,6 +12,7 @@ erDiagram
   PROFILES ||--o{ SERVICES : "offers"
   PROFILES ||--o{ SKILLS : "creates"
   SERVICES ||--o{ PORTFOLIO_ITEMS : "contains"
+  SERVICES ||--o{ SERVICE_AVAILABILITY : "is offered during"
   SERVICES ||--o{ SERVICE_SKILLS : "uses"
   SKILLS ||--o{ SERVICE_SKILLS : "labels"
   SERVICES ||--o{ SERVICE_REPORTS : "receives"
@@ -56,6 +57,12 @@ erDiagram
     uuid skill_id PK,FK
     smallint position
   }
+  SERVICE_AVAILABILITY {
+    uuid service_id PK,FK
+    smallint day_of_week PK
+    time start_time
+    time end_time
+  }
   PORTFOLIO_ITEMS {
     uuid id PK
     uuid service_id FK
@@ -81,17 +88,18 @@ erDiagram
 
 ## Table responsibilities
 
-| Table             | Responsibility                                                                  |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `auth.users`      | Supabase-managed account, email confirmation, and login identity data           |
-| `profiles`        | Publicly safe student information; created automatically after account creation |
-| `contact_methods` | Email, phone, Instagram, or LinkedIn values with individual visibility controls |
-| `services`        | Draft, published, archived, and administratively hidden service listings        |
-| `skills`          | Normalized, reusable skill names                                                |
-| `service_skills`  | Ordered many-to-many links between services and up to five skills               |
-| `portfolio_items` | Metadata for up to six private Storage objects belonging to a service           |
-| `service_reports` | Student reports and administrator review state                                  |
-| `user_roles`      | Protected administrative role assignments                                       |
+| Table                  | Responsibility                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `auth.users`           | Supabase-managed account, email confirmation, and login identity data           |
+| `profiles`             | Publicly safe student information; created automatically after account creation |
+| `contact_methods`      | Email, phone, Instagram, or LinkedIn values with individual visibility controls |
+| `services`             | Draft, published, archived, and administratively hidden service listings        |
+| `skills`               | Normalized, reusable skill names                                                |
+| `service_skills`       | Ordered many-to-many links between services and up to five skills               |
+| `service_availability` | Optional weekly service windows displayed in Pacific Time                       |
+| `portfolio_items`      | Metadata for up to six private Storage objects belonging to a service           |
+| `service_reports`      | Student reports and administrator review state                                  |
+| `user_roles`           | Protected administrative role assignments                                       |
 
 ## Account lifecycle
 

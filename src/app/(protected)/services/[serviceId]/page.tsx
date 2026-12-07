@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   BadgeCheck,
+  CalendarClock,
   ExternalLink,
   Mail,
   Phone,
@@ -20,7 +21,12 @@ import {
 import { PortfolioLightbox } from "@/components/services/portfolio-lightbox";
 import { contactHref, SERVICE_IMAGE_BUCKET } from "@/lib/services/portfolio";
 import { AVATAR_BUCKET } from "@/lib/profile/avatar";
-import { formatServicePrice, isPricingUnit } from "@/lib/services/validation";
+import {
+  formatAvailabilityTime,
+  formatServicePrice,
+  isPricingUnit,
+  serviceWeekdays,
+} from "@/lib/services/validation";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Service details" };
@@ -45,36 +51,47 @@ export default async function ServiceDetailsPage({
     .maybeSingle();
   if (error || !service) notFound();
 
-  const [profileResult, contactsResult, skillsResult, imagesResult] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name,bio,avatar_path")
-        .eq("id", service.student_id)
-        .single(),
-      supabase
-        .from("contact_methods")
-        .select("type,value")
-        .eq("profile_id", service.student_id)
-        .eq("is_visible", true)
-        .order("type"),
-      supabase
-        .from("service_skills")
-        .select("position,skills(name)")
-        .eq("service_id", service.id)
-        .order("position"),
-      supabase
-        .from("portfolio_items")
-        .select("id,storage_path,caption,is_cover,sort_order")
-        .eq("service_id", service.id)
-        .order("sort_order"),
-    ]);
+  const [
+    profileResult,
+    contactsResult,
+    skillsResult,
+    imagesResult,
+    availabilityResult,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name,bio,avatar_path")
+      .eq("id", service.student_id)
+      .single(),
+    supabase
+      .from("contact_methods")
+      .select("type,value")
+      .eq("profile_id", service.student_id)
+      .eq("is_visible", true)
+      .order("type"),
+    supabase
+      .from("service_skills")
+      .select("position,skills(name)")
+      .eq("service_id", service.id)
+      .order("position"),
+    supabase
+      .from("portfolio_items")
+      .select("id,storage_path,caption,is_cover,sort_order")
+      .eq("service_id", service.id)
+      .order("sort_order"),
+    supabase
+      .from("service_availability")
+      .select("day_of_week,start_time,end_time")
+      .eq("service_id", service.id)
+      .order("day_of_week"),
+  ]);
   if (
     profileResult.error ||
     !profileResult.data ||
     contactsResult.error ||
     skillsResult.error ||
-    imagesResult.error
+    imagesResult.error ||
+    availabilityResult.error
   )
     notFound();
 
@@ -205,6 +222,47 @@ export default async function ServiceDetailsPage({
             <p className="mt-2 font-heading text-4xl">
               {formatServicePrice(service.price_cents, unit)}
             </p>
+            <section className="mt-6 border-t border-border pt-6">
+              <div className="flex items-center gap-2">
+                <CalendarClock
+                  aria-hidden="true"
+                  className="size-4 text-accent"
+                />
+                <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                  Weekly availability
+                </h2>
+              </div>
+              {(availabilityResult.data ?? []).length ? (
+                <>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Pacific Time
+                  </p>
+                  <dl className="mt-4 space-y-2 text-sm">
+                    {(availabilityResult.data ?? []).map((slot) => {
+                      const day = serviceWeekdays.find(
+                        (weekday) => weekday.value === slot.day_of_week,
+                      );
+                      return (
+                        <div
+                          className="flex items-center justify-between gap-4"
+                          key={slot.day_of_week}
+                        >
+                          <dt className="font-semibold">{day?.label}</dt>
+                          <dd className="text-right text-muted-foreground">
+                            {formatAvailabilityTime(slot.start_time)}–
+                            {formatAvailabilityTime(slot.end_time)}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </>
+              ) : (
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                  Contact the provider to arrange a time.
+                </p>
+              )}
+            </section>
             <div className="mt-6 border-t border-border pt-6">
               <Link
                 className="flex items-center gap-3"

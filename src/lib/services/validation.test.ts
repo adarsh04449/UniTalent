@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   centsToUsdInput,
+  formatAvailabilityTime,
   formatServicePrice,
   normalizeSkillName,
   parseUsdToCents,
+  validateAvailability,
   validateSkillNames,
   validateService,
 } from "./validation";
@@ -70,6 +72,35 @@ describe("service validation", () => {
     expect(formatServicePrice(0, "project")).toBe("Free");
     expect(formatServicePrice(2500, "hour")).toBe("$25/hour");
     expect(formatServicePrice(2550, "project")).toBe("$25.50/service");
+  });
+
+  it("accepts optional availability and normalizes selected days", () => {
+    expect(validateAvailability([])).toEqual({ slots: [] });
+    expect(
+      validateAvailability([
+        { day: 4, startTime: "13:00:00", endTime: "17:30:00" },
+        { day: 0, startTime: "09:00", endTime: "12:00" },
+      ]),
+    ).toEqual({
+      slots: [
+        { day: 0, startTime: "09:00", endTime: "12:00" },
+        { day: 4, startTime: "13:00", endTime: "17:30" },
+      ],
+    });
+    expect(formatAvailabilityTime("13:05:00")).toBe("1:05 PM");
+  });
+
+  it("rejects duplicate or backwards availability", () => {
+    expect(
+      validateAvailability([
+        { day: 1, startTime: "09:00", endTime: "10:00" },
+        { day: 1, startTime: "11:00", endTime: "12:00" },
+      ]).error,
+    ).toMatch(/only once/);
+    expect(
+      validateAvailability([{ day: 2, startTime: "15:00", endTime: "09:00" }])
+        .error,
+    ).toMatch(/after its start time/);
   });
 
   it("normalizes and validates up to five unique skills", () => {

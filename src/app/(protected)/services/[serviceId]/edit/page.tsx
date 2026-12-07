@@ -43,6 +43,7 @@ export default async function EditServicePage({
     portfolioResult,
     profileResult,
     contactsResult,
+    availabilityResult,
   ] = await Promise.all([
     supabase
       .from("services")
@@ -75,6 +76,11 @@ export default async function EditServicePage({
       .eq("profile_id", userId)
       .eq("is_visible", true)
       .limit(1),
+    supabase
+      .from("service_availability")
+      .select("day_of_week,start_time,end_time")
+      .eq("service_id", serviceId)
+      .order("day_of_week"),
   ]);
 
   const { data: service, error } = serviceResult;
@@ -87,7 +93,8 @@ export default async function EditServicePage({
     selectedSkillsResult.error ||
     portfolioResult.error ||
     profileResult.error ||
-    contactsResult.error
+    contactsResult.error ||
+    availabilityResult.error
   ) {
     notFound();
   }
@@ -141,6 +148,11 @@ export default async function EditServicePage({
           description: service.description,
           price: centsToUsdInput(service.price_cents),
           priceUnit,
+          availability: (availabilityResult.data ?? []).map((slot) => ({
+            day: slot.day_of_week,
+            startTime: slot.start_time.slice(0, 5),
+            endTime: slot.end_time.slice(0, 5),
+          })),
         }}
         mode="edit"
         initialSkills={initialSkills}

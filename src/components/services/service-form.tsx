@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  CalendarClock,
   CircleAlert,
   ChevronDown,
   Eye,
@@ -23,10 +24,12 @@ import {
 } from "@/app/(protected)/services/actions";
 import { inputClassName } from "@/components/auth/styles";
 import {
+  formatAvailabilityTime,
   formatServicePrice,
   MAX_SERVICE_SKILLS,
   normalizeSkillName,
   parseUsdToCents,
+  serviceWeekdays,
   type ServiceFormFields,
 } from "@/lib/services/validation";
 
@@ -65,6 +68,7 @@ export function ServiceForm({
   const [formState, formAction, pending] = useActionState(action, initialState);
   const [preview, setPreview] = useState(initialFields);
   const [selectedSkills, setSelectedSkills] = useState(initialSkills);
+  const [availability, setAvailability] = useState(initialFields.availability);
   const [skillInput, setSkillInput] = useState("");
   const [skillError, setSkillError] = useState<string | null>(null);
   const previewCents = parseUsdToCents(preview.price);
@@ -77,6 +81,10 @@ export function ServiceForm({
         {
           complete: selectedSkills.length >= 1,
           label: "At least one skill",
+        },
+        {
+          complete: availability.length >= 1,
+          label: "Availability added",
         },
         { complete: listingContext.hasCover, label: "Portfolio cover" },
         {
@@ -130,6 +138,38 @@ export function ServiceForm({
     setSelectedSkills((current) => [...current, existingSkill ?? skill]);
     setSkillInput("");
     setSkillError(null);
+  }
+
+  function toggleAvailability(day: number) {
+    setAvailability((current) =>
+      current.some((slot) => slot.day === day)
+        ? current.filter((slot) => slot.day !== day)
+        : [...current, { day, startTime: "09:00", endTime: "17:00" }].sort(
+            (left, right) => left.day - right.day,
+          ),
+    );
+  }
+
+  function updateAvailability(
+    day: number,
+    field: "startTime" | "endTime",
+    value: string,
+  ) {
+    setAvailability((current) =>
+      current.map((slot) =>
+        slot.day === day ? { ...slot, [field]: value } : slot,
+      ),
+    );
+  }
+
+  function useWeekdayAvailability() {
+    setAvailability(
+      serviceWeekdays.slice(0, 5).map((day) => ({
+        day: day.value,
+        startTime: "09:00",
+        endTime: "17:00",
+      })),
+    );
   }
 
   return (
@@ -297,6 +337,115 @@ export function ServiceForm({
                   </p>
                 </div>
               ) : null}
+            </fieldset>
+
+            <fieldset>
+              <legend className="flex items-center gap-2 text-sm font-semibold">
+                <CalendarClock aria-hidden="true" className="size-4" />
+                Weekly availability
+                <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  Optional
+                </span>
+              </legend>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                Help students know when you are usually free. Times are shown in
+                Pacific Time, and you can change them later.
+              </p>
+              <input
+                name="availability"
+                readOnly
+                type="hidden"
+                value={JSON.stringify(availability)}
+              />
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-bold transition hover:bg-muted"
+                  type="button"
+                  onClick={useWeekdayAvailability}
+                >
+                  Use weekdays · 9–5
+                </button>
+                {availability.length ? (
+                  <button
+                    className="rounded-full border border-border px-3 py-1.5 text-xs font-bold transition hover:bg-muted"
+                    type="button"
+                    onClick={() => setAvailability([])}
+                  >
+                    Clear schedule
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="mt-4 overflow-hidden rounded-2xl border border-border">
+                {serviceWeekdays.map((day) => {
+                  const slot = availability.find(
+                    (availabilitySlot) => availabilitySlot.day === day.value,
+                  );
+
+                  return (
+                    <div
+                      className="grid gap-3 border-b border-border p-4 last:border-b-0 sm:grid-cols-[7rem_1fr] sm:items-center"
+                      key={day.value}
+                    >
+                      <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+                        <input
+                          checked={Boolean(slot)}
+                          className="size-4 accent-primary"
+                          type="checkbox"
+                          onChange={() => toggleAvailability(day.value)}
+                        />
+                        {day.label}
+                      </label>
+                      {slot ? (
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                          <label>
+                            <span className="sr-only">
+                              {day.label} start time
+                            </span>
+                            <input
+                              className={`${inputClassName} !mt-0 px-3`}
+                              type="time"
+                              value={slot.startTime}
+                              onChange={(event) =>
+                                updateAvailability(
+                                  day.value,
+                                  "startTime",
+                                  event.target.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <span className="text-xs font-medium text-muted-foreground">
+                            to
+                          </span>
+                          <label>
+                            <span className="sr-only">
+                              {day.label} end time
+                            </span>
+                            <input
+                              className={`${inputClassName} !mt-0 px-3`}
+                              type="time"
+                              value={slot.endTime}
+                              onChange={(event) =>
+                                updateAvailability(
+                                  day.value,
+                                  "endTime",
+                                  event.target.value,
+                                )
+                              }
+                            />
+                          </label>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Not selected
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </fieldset>
 
             <fieldset>
@@ -477,6 +626,42 @@ export function ServiceForm({
                 ))}
               </div>
             ) : null}
+            <div className="mt-5 border-t border-border pt-5">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                <CalendarClock aria-hidden="true" className="size-4" />
+                Availability · Pacific Time
+              </div>
+              {availability.length ? (
+                <div className="mt-3 space-y-2 text-sm">
+                  {availability.slice(0, 3).map((slot) => {
+                    const day = serviceWeekdays.find(
+                      (weekday) => weekday.value === slot.day,
+                    );
+                    return (
+                      <div
+                        className="flex items-center justify-between gap-4"
+                        key={slot.day}
+                      >
+                        <span className="font-semibold">{day?.shortLabel}</span>
+                        <span className="text-muted-foreground">
+                          {formatAvailabilityTime(slot.startTime)}–
+                          {formatAvailabilityTime(slot.endTime)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {availability.length > 3 ? (
+                    <p className="text-xs text-muted-foreground">
+                      +{availability.length - 3} more days
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Contact provider to arrange a time.
+                </p>
+              )}
+            </div>
             <div className="mt-6 border-t border-border pt-5">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
                 Starting at
