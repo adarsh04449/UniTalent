@@ -76,6 +76,20 @@ npm run build
 
 The individual checks are `npm run format:check`, `npm run lint`, `npm run typecheck`, and `npm run test`. Database checks are available through `npm run db:test` and `npm run db:lint` while the local Supabase stack is running.
 
+## Testing
+
+UNI-TALENT uses Vitest for automated unit testing. The test suite covers key application behavior including:
+
+- Authentication and SDSU email validation
+- Student profile and contact-method validation
+- Service pricing, skills, and availability validation
+- Portfolio image validation
+- Homepage rendering
+
+Run the unit test suite with:
+
+````bash
+npm run test
 ## Project structure
 
 ```text
@@ -86,7 +100,7 @@ supabase/migrations/     Timestamped schema and security changes
 supabase/seed.sql        Fictional local development data
 supabase/tests/          Database access-policy tests
 docs/database.md         Schema, security, and migration guide
-```
+````
 
 ## Contribution workflow
 
