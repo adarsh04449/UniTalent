@@ -4,14 +4,19 @@ import {
   ExternalLink,
   Mail,
   Phone,
+  Star,
   UserRound,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import {
+  ReviewDialog,
+  ReviewRating,
+} from "@/components/services/review-dialog";
 import { PortfolioLightbox } from "@/components/services/portfolio-lightbox";
 import { contactHref, SERVICE_IMAGE_BUCKET } from "@/lib/services/portfolio";
 import { AVATAR_BUCKET } from "@/lib/profile/avatar";
@@ -23,8 +28,10 @@ export const instant = false;
 
 export default async function ServiceDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ serviceId: string }>;
+  searchParams: Promise<{ review?: string }>;
 }) {
   await connection();
   const { serviceId } = await params;
@@ -98,6 +105,53 @@ export default async function ServiceDetailsPage({
         .createSignedUrl(profile.avatar_path, 15 * 60)
     : null;
   const avatarUrl = avatarResult?.data?.signedUrl ?? null;
+
+  const { review } = await searchParams;
+  const [reviewsResult, claimsResult] = await Promise.all([
+    supabase
+      .from("service_reviews")
+      .select("id,reviewer_id,rating,comment,created_at")
+      .eq("service_id", service.id)
+      .order("created_at", { ascending: false }),
+    supabase.auth.getClaims(),
+  ]);
+  const viewerId = claimsResult.data?.claims?.sub;
+  const reviews = reviewsResult.data ?? [];
+  const reviewers = reviews.length
+    ? await supabase
+        .from("profiles")
+        .select("id,full_name")
+        .in("id", [...new Set(reviews.map((entry) => entry.reviewer_id))])
+    : null;
+  const reviewerNames = new Map<string, string | null>(
+    reviewers?.data?.map((profile) => [profile.id, profile.full_name]),
+  );
+  const reviewPath = `/services/${service.id}`;
+
+  async function postReview(formData: FormData) {
+    "use server";
+
+    const rating = Number(formData.get("rating"));
+    const value = formData.get("comment");
+    const comment = typeof value === "string" ? value.trim() : "";
+    if (
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5 ||
+      !comment ||
+      Array.from(comment).length > 1000
+    ) {
+      redirect(`${reviewPath}?review=invalid#reviews`);
+    }
+    const client = await createClient();
+    const { error } = await client.from("service_reviews").insert({
+      service_id: serviceId,
+      rating,
+      comment,
+    });
+    const result = error ? "failed" : "posted";
+    redirect(`${reviewPath}?review=${result}#reviews`);
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
@@ -223,6 +277,122 @@ export default async function ServiceDetailsPage({
           </div>
         </aside>
       </div>
+      {service.status === "published" && (
+        <section id="reviews" className="mt-12 border-t pt-8">
+          <h2 className="font-heading text-3xl">Customer reviews</h2>
+          {review === "posted" && <p role="status">Your review was posted.</p>}
+          {reviewsResult.error ? (
+            <p className="mt-4 text-muted-foreground">
+              Reviews are currently unavailable.
+            </p>
+          ) : (
+            <>
+              {viewerId && viewerId !== service.student_id && (
+                <ReviewDialog
+                  key={review}
+                  reopen={review === "invalid" || review === "failed"}
+                >
+                  {review === "invalid" && (
+                    <p role="alert">
+                      Choose a rating and write a review of up to 1,000
+                      characters.
+                    </p>
+                  )}
+                  {review === "failed" && (
+                    <p role="alert">Couldn’t post your review. Try again.</p>
+                  )}
+                  <form
+                    action={postReview}
+                    className="mt-6 grid max-w-xl gap-4"
+                  >
+                    <p className="text-sm text-muted-foreground">
+                      Share your experience if you’ve used this service. Your
+                      profile name will appear with your review.
+                    </p>
+                    <ReviewRating />
+                    <label className="grid gap-1 font-semibold">
+                      Your review
+                      <textarea
+                        name="comment"
+                        required
+                        maxLength={1000}
+                        rows={4}
+                        className="rounded-lg border bg-card p-2 font-normal"
+                      />
+                    </label>
+                    <button className="w-fit rounded-full bg-primary px-5 py-2 font-semibold text-primary-foreground">
+                      Post review
+                    </button>
+                  </form>
+                </ReviewDialog>
+              )}
+              {reviews.length === 0 && (
+                <p className="mt-4 text-muted-foreground">No reviews yet.</p>
+              )}
+              {reviews.length > 0 && (
+                <div
+                  className="mt-5 overflow-x-auto pb-3"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Posted reviews"
+                >
+                  <ul className="flex items-start gap-4">
+                    {reviews.map((entry) => {
+                      const name =
+                        reviewerNames.get(entry.reviewer_id)?.trim() ||
+                        "SDSU student";
+                      const initials = name
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => Array.from(part)[0])
+                        .join("")
+                        .toUpperCase();
+                      return (
+                        <li
+                          key={entry.id}
+                          className="w-[min(85%,22rem)] shrink-0 rounded-3xl border border-border bg-card p-7 shadow-sm"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              aria-hidden="true"
+                              className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground"
+                            >
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="wrap-anywhere font-bold">{name}</p>
+                              <div
+                                role="img"
+                                aria-label={`${entry.rating} out of 5 stars`}
+                                className="mt-1 flex gap-1 text-accent"
+                              >
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <Star
+                                    key={star}
+                                    aria-hidden="true"
+                                    className={
+                                      star <= entry.rating
+                                        ? "size-4 fill-current"
+                                        : "size-4 fill-muted text-muted-foreground"
+                                    }
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                          <blockquote className="mt-6 font-heading text-2xl leading-snug wrap-anywhere whitespace-pre-wrap">
+                            “{entry.comment}”
+                          </blockquote>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
     </main>
   );
 }
