@@ -4,3 +4,5 @@ node_modules
 out
 package-lock.json
 PLAN.md
+ARCHITECTURE.md
+supabase/.temp
