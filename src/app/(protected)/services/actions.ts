@@ -194,6 +194,7 @@ export async function updateService(
 
   revalidatePath("/dashboard");
   revalidatePath(editPath);
+  revalidatePath(`/services/${serviceId}`);
   redirect(`${editPath}?message=Service+saved.`);
 }
 
