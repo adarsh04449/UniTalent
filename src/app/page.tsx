@@ -326,28 +326,33 @@ export default function Home() {
               Built around how students actually connect.
             </h2>
           </div>
-          <div className="mt-10 grid gap-5 lg:grid-cols-3">
-            {sampleReviews.map((review) => (
-              <figure
-                key={review.name}
-                className="rounded-3xl border border-border bg-card p-7 shadow-sm"
-              >
-                <div
-                  aria-label="5 out of 5 stars"
-                  className="flex gap-1 text-accent"
-                >
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <Star className="size-4 fill-current" key={index} />
-                  ))}
-                </div>
-                <blockquote className="mt-6 font-heading text-2xl leading-snug">
-                  “{review.quote}”
-                </blockquote>
-                <figcaption className="mt-7 border-t border-border pt-5">
-                  <p className="font-bold">{review.name}</p>
-                </figcaption>
-              </figure>
-            ))}
+          <div className="mt-10">
+            <div className="overflow-hidden motion-reduce:overflow-visible">
+              <div className="testimonial-marquee flex w-max hover:[animation-play-state:paused] motion-reduce:grid motion-reduce:w-full motion-reduce:gap-5 motion-reduce:lg:grid-cols-3">
+                {[...sampleReviews, ...sampleReviews].map((review, index) => (
+                  <figure
+                    key={index}
+                    aria-hidden={index >= sampleReviews.length || undefined}
+                    className={`mr-5 w-[min(80vw,27rem)] shrink-0 rounded-3xl border border-border bg-card p-7 shadow-sm motion-reduce:mr-0 motion-reduce:w-auto ${index >= sampleReviews.length ? "motion-reduce:hidden" : ""}`}
+                  >
+                    <div
+                      aria-label="5 out of 5 stars"
+                      className="flex gap-1 text-accent"
+                    >
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <Star className="size-4 fill-current" key={index} />
+                      ))}
+                    </div>
+                    <blockquote className="mt-6 font-heading text-2xl leading-snug">
+                      “{review.quote}”
+                    </blockquote>
+                    <figcaption className="mt-7 border-t border-border pt-5">
+                      <p className="font-bold">{review.name}</p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>

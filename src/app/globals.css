@@ -306,3 +306,15 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .testimonial-marquee {
+    animation: testimonial-scroll 42s linear infinite;
+  }
+}
+
+@keyframes testimonial-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
